@@ -12,3 +12,18 @@ class HelpDeskState(TypedDict, total=False):
     resolved: bool
     ticket_id: Optional[str]
     escalation_reason: Optional[str]
+
+    # Who is asking. Comes from single sign-on in production; the demo user if missing.
+    user_email: Optional[str]
+
+    # Workflow Agent (Role 4)
+    workflow_action: Optional[str]          # password_reset | create_ticket | system_check
+    workflow_result: Optional[dict]         # every step with status, success, needs_human, reason
+
+    # Escalation Agent (Role 4)
+    escalated: bool
+    escalation_summary: Optional[str]       # Markdown hand-off for the technician
+    escalation_priority: Optional[str]      # low | medium | high | critical
+    escalation_queue: Optional[str]         # e.g. "Security", "Identity & Access"
+    escalation_reasons: Optional[list]      # which rules fired (R1 to R6)
+    github_issue: Optional[dict]            # {title, body, labels} for the MCP GitHub connection
