@@ -1,0 +1,5 @@
+id,user_message,expected_category,expected_escalation,predicted_category,escalated,response_seconds,satisfaction_1to5,notes
+1,I can't connect to Company-Secure WiFi,wifi,no,,,,,
+2,I'm locked out of my account,password_reset,no,,,,,
+3,The whole 3rd floor has no internet,wifi,yes,,,,,
+4,My laptop screen keeps flickering,ticket,no,,,,,
