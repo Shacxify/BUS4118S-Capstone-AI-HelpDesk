@@ -60,6 +60,8 @@ SCENARIOS = [
     ("Escalation: possible phishing",
      {"user_message": "I clicked a link in a weird email and now I'm getting MFA prompts I didn't request",
       "user_email": "jane.doe@company.com", "intake_category": "security", "intake_priority": "high"}),
+          ("Password reset: my test user",
+     {"user_message": "I'm locked out of my account, please help", "user_email": "johannkurzweil.deboda@company.com"}),
 ]
 
 _COLOR = sys.stdout.isatty() or bool(__import__("os").environ.get("FORCE_COLOR"))
