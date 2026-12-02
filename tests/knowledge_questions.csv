@@ -17,3 +17,6 @@ q15,How many weeks of parental leave do we get?,DECLINE,out
 q16,The printer on the third floor is jammed,DECLINE,out
 q17,What's on the cafeteria menu today?,DECLINE,out
 q18,How do I get reimbursed for a monitor I bought?,DECLINE,out
+q19,What's the password for the Company-Guest WiFi?,DECLINE,near
+q20,How do I reset my voicemail PIN?,DECLINE,near
+q21,Can IT give me a second monitor?,DECLINE,near

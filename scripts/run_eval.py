@@ -1,5 +1,7 @@
 """Test the Knowledge Agent on tests/knowledge_questions.csv and print the numbers for the write-up.
 
+kind: in = the guides answer it, out = off-topic, near = IT-sounding but not in the guides.
+
     python scripts/run_eval.py --retrieval-only   fast, no language model: checks Pinecone and suggests MIN_SCORE
     python scripts/run_eval.py                    full run: answers, citations, declines, response time
 
@@ -50,6 +52,8 @@ def retrieval_only(rows: list[dict]) -> int:
             hit_k += k
             hit_1 += one
             mark = "top1" if one else ("topK" if k else "MISS")
+        elif r["kind"] == "near":
+            mark = "near-miss"  # IT-sounding but not in the guides; may pass the cutoff on purpose
         else:
             out_top.append(top)
             mark = "off-topic"
@@ -114,6 +118,9 @@ def full(rows: list[dict]) -> int:
 
     ins = [o for o in out_rows if o["kind"] == "in"]
     outs = [o for o in out_rows if o["kind"] == "out"]
+    nears = [o for o in out_rows if o["kind"] == "near"]
+    good_near = sum(o["verdict"] == "PASS" for o in nears)
+    by_model = sum(o["escalated"] and "cutoff" not in o["reason"] for o in out_rows)
     hit_k = sum(bool(o["hit_in_top_k"]) for o in ins)
     cite_ok = sum(o["verdict"] == "PASS" for o in ins)
     false_declines = sum(o["verdict"] == "DECLINED" for o in ins)
@@ -128,6 +135,8 @@ def full(rows: list[dict]) -> int:
         f"| Right section retrieved (top {config.TOP_K}) | {pct(hit_k, len(ins))} |",
         f"| Answered with the correct citation | {pct(cite_ok, len(ins))} |",
         f"| Off-topic questions correctly declined | {pct(good_declines, len(outs))} |",
+        f"| Near-miss questions (IT-sounding, not in the guides) declined | {pct(good_near, len(nears))} |",
+        f"| Declines caught by NOT_IN_DOCS, not the cutoff | {by_model} |",
         f"| Unsupported answers (target 0) | {unsupported} |",
         f"| Real questions wrongly declined | {false_declines} |",
         f"| Citations added by code (model forgot) | {auto} |",
