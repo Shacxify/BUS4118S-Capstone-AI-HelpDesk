@@ -1,0 +1,32 @@
+Full LangGraph run in Google Colab (notebook cell 5), Dec 2, 2026.
+Two messages through app/graph.py: Intake -> Workflow, then the MFA code routed straight back to Workflow.
+
+$ python -m app.graph "I forgot my password"
+user_message: I forgot my password
+category: password_reset
+priority: medium
+answer: To confirm it's you, I sent a 6-digit code by text message ending in 0042. Type the code here.
+
+Never type your password in this chat. IT will never ask for it.
+resolved: False
+ticket_id: None
+workflow_action: password_reset
+workflow_result: steps = Find account: ok | Check account status: ok (Active) | Send MFA code: waiting (6-digit code sent by text message ending in 0042; 2 tries)
+awaiting: mfa_code
+
+$ python -m app.graph "482913"
+user_message: 482913
+category: unknown
+priority: medium
+answer: Verified, thanks Test.
+
+1. Open this one-time link to set a new password (it expires in 15 minutes): https://password.company.com/set?token=uUpvJXxee4mmxfvq
+2. Choose 12+ characters with upper and lower case, a number and a symbol.
+3. Then update the password on Company-Secure WiFi, your phone's email app and the VPN client so you don't get locked out again.
+
+Ticket HD-1001 is logged as resolved.
+resolved: True
+ticket_id: HD-1001
+workflow_action: password_reset
+workflow_result: steps = Find account: ok | Check account status: ok | Send MFA code: ok | Verify MFA code: ok (Code matched) | Unlock account: skipped (not locked) | Issue one-time reset link: ok (expires in 15 minutes) | Log: ok (Audit line written; HD-1001 resolved)
+awaiting: None
