@@ -48,7 +48,7 @@ The Intake Agent sends action requests (reset, unlock, ticket, check) to the Wor
 | T19 | Can I talk to a person? | Ticket P3 | Pass |
 | T20 | Who approves my PTO? | Redirect to HR, no ticket | Pass |
 
-Results from running the agents with the intent and priority Intake would set (`python scripts/demo_workflow_escalation.py`). With the current keyword Intake, T16 is routed to the Knowledge Agent because it mentions WiFi; that routing is being fixed in Intake.
+The Intake Agent now prioritizes impact signals over device keywords, so an area-wide WiFi outage is classified as `system_check` / P1 and reaches the Workflow and Escalation path. How-to WiFi questions remain on the Knowledge path; security and non-IT phrases follow their direct escalation or redirect rules.
 
 ## Screenshots of successful runs
 

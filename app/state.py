@@ -1,13 +1,16 @@
 """State passed between agents in the graph."""
 from typing import Literal, Optional, TypedDict
 
-Category = Literal["wifi", "password_reset", "ticket", "unknown"]
+Category = Literal[
+    "wifi", "password_reset", "account_unlock", "system_check",
+    "report_issue", "hardware", "software", "kb_question", "non_it", "unknown",
+]
 
 
 class HelpDeskState(TypedDict, total=False):
     user_message: str
     category: Category
-    priority: Literal["low", "medium", "high"]
+    priority: Literal["P1", "P2", "P3", "low", "medium", "high"]
     answer: Optional[str]
     resolved: bool
     ticket_id: Optional[str]

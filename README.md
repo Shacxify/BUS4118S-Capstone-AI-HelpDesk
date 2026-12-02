@@ -13,7 +13,7 @@ A LangGraph multi-agent system that handles three IT support use cases:
 | Name | Role |
 |---|---|
 | Cash Johnson | Product owner |
-| Samera Hayer | TBD |
+| Samera Hayer | Systems Architect and Intake Agent |
 | Musa Rana | TBD |
 | Johann De Boda | TBD |
 | Jacob Laplante | Workflow and Escalation Engineer |
