@@ -20,8 +20,16 @@ def intake_agent(state: HelpDeskState) -> HelpDeskState:
         return {"category": "report_issue", "priority": "P1"}
     if any(x in msg for x in ("how do i", "how can i", "where do i", "what is the process", "guide me")):
         return {"category": "kb_question", "priority": "P3"}
-    if any(x in msg for x in ("forgot my password", "reset my password", "reset password", "password expired")):
-        return {"category": "password_reset", "priority": "P3"}
+    # Account signals must be checked before hardware words such as "screen".
+    # For example, "my screen says my account is disabled" is an account case,
+    # not a hardware ticket. These cases are P2 because one employee is blocked.
+    if any(x in msg for x in (
+        "forgot my password", "reset my password", "reset password", "password expired",
+        "expired password", "can't log in", "cannot log in", "can't sign in", "cannot sign in",
+        "account is disabled", "account disabled", "lost my phone", "lost phone",
+        "mfa", "multi-factor", "multifactor",
+    )):
+        return {"category": "password_reset", "priority": "P2"}
     if any(x in msg for x in ("locked out", "account locked", "too many tries", "keeps locking me out")):
         return {"category": "account_unlock", "priority": "P2"}
     area_outage = bool(re.search(r"whole|everyone|all|floor|outage|down for", msg))
@@ -29,6 +37,11 @@ def intake_agent(state: HelpDeskState) -> HelpDeskState:
         return {"category": "system_check", "priority": "P1"}
     if any(x in msg for x in ("wifi", "wi-fi", "internet", "vpn", "network", "ethernet")):
         return {"category": "wifi", "priority": "P3"}
+    # The product spec sends ambiguous hardware symptoms to Knowledge first.
+    # Knowledge can answer if a guide covers the symptom or decline and let
+    # Escalation create the human handoff (T18).
+    if any(x in msg for x in ("monitor flicker", "monitor flickers", "monitor won't turn on", "monitor won't start")):
+        return {"category": "kb_question", "priority": "P3"}
     if any(x in msg for x in ("screen", "monitor", "keyboard", "mouse", "laptop", "hardware", "cracked", "flicker")):
         return {"category": "hardware", "priority": "P3"}
     if any(x in msg for x in ("software", "install", "application", "app error")):

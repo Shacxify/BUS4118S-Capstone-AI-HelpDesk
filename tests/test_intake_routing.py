@@ -22,6 +22,18 @@ class IntakeRoutingTests(unittest.TestCase):
     def test_hardware_ticket(self):
         self.assertIntent("My laptop screen is cracked", "hardware", "P3")
 
+    def test_disabled_account_beats_screen_keyword(self):
+        self.assertIntent("My screen says my account is disabled", "password_reset", "P2")
+
+    def test_lost_phone_mfa_routes_to_account_recovery(self):
+        self.assertIntent("Lost my phone, can't get an MFA code", "password_reset", "P2")
+
+    def test_password_reset_is_p2(self):
+        self.assertIntent("Password expired, can't log in", "password_reset", "P2")
+
+    def test_monitor_symptom_goes_to_knowledge_first(self):
+        self.assertIntent("My monitor flickers and won't turn on", "kb_question", "P3")
+
     def test_security_incident(self):
         self.assertIntent("Someone signed in as me", "report_issue", "P1")
 
