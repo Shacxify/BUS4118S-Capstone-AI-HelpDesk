@@ -3,7 +3,7 @@
 Submission item #2 goes here:
 
 - [ ] Multi-agent system design diagram
-- [ ] Implementation details
+- [x] Implementation details: `implementation_details.md` (Workflow and Escalation)
 - [ ] Testing results
 - [ ] Scaling plan
 

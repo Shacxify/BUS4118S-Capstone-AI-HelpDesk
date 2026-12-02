@@ -1,0 +1,65 @@
+# Implementation Details: Workflow and Escalation Agents
+
+Owner: Jacob Laplante (Role 4). Rubric row 5, Workflow Automation.
+
+The Workflow and Escalation Agents are Python modules that plug into the LangGraph flow as two nodes. In 11 test cases from the team's test set (T10 to T20), all 11 give the expected outcome: 3 resets or unlocks resolved with no person involved, 7 escalated with the right priority, and 1 non-IT question redirected with no ticket. 41 automated tests pass. The agents' own work takes under 5 ms per case, well inside the 5-minute reset target (M4); full timing depends on Intake and the demo model.
+
+## How it fits the graph
+
+The Intake Agent sends action requests (reset, unlock, ticket, check) to the Workflow node and how-to questions to the Knowledge Agent. After either node, a router function applies the escalation rules. If a rule fires, the request goes to the Escalation node; otherwise the answer goes back to the employee. All agents share one state object (`HelpDeskState`): the Workflow node writes `workflow_result`, `ticket_id`, `resolved` and `awaiting`, and the Escalation node writes `escalation_summary` and `github_issue`. A password reset takes two messages: the request, then the MFA code; a 6-digit code while a reset is pending goes straight back to the Workflow node.
+
+## Code layout
+
+| Module | Purpose |
+| --- | --- |
+| `app/agents/workflow.py` | Workflow Agent node in the team's LangGraph flow |
+| `app/agents/escalation.py` | Escalation Agent node |
+| `app/workflow/router.py` | Picks the automation from the Intake intent, with keyword rules as a fallback |
+| `app/workflow/automations.py` | The automations; each records every step with ok, waiting, stopped or skipped |
+| `app/workflow/mock_systems.py` | Mock directory and MFA, ticket system, monitor, outbox and audit log, backed by JSON |
+| `app/escalation/rules.py` | Rules R1 to R6, the non-IT redirect, and the routing used by `app/graph.py` |
+| `app/escalation/handoff.py` | Builds the hand-off summary, the escalated ticket and the GitHub issue |
+| `scripts/demo_workflow_escalation.py` | Runs 14 demo scenarios, including test cases T10 to T20 |
+| `scripts/set_test_user.py` | Puts test.user@company.com into active, locked, disabled or no_mfa_backup |
+| `tests/test_workflow_escalation.py` | 41 offline tests |
+
+## Design decisions
+
+- **Rules, not the model, decide actions.** Resetting a password is a security-sensitive action, so it should follow clear rules that are fast, predictable, easy to test, and easy to explain. An AI model could misread a message or be tricked into resetting the wrong account. The language model should mainly be used to understand questions through the Intake and Knowledge Agents.
+- **Stop instead of guess.** Before making any changes, the automation verifies the account, account status, and the user's identity. If any of those checks fail, it won't make the change and will escalate the case with an explanation of what went wrong. For example, after two wrong MFA codes it stops and opens a P2 ticket instead of trying again.
+- **Secrets stay out of the chat.** The MFA code goes to the employee's phone, and the new password is set on a one-time link, never typed in chat (our own guide says IT never asks for a password by chat). A test confirms neither appears in the chat reply.
+- **Hand-offs are built from facts.** The summary is assembled from what the agents actually recorded, so it can't describe a step that didn't happen. The technician sees who asked, why it escalated, what was tried, the KB sections checked, the status check result and what to do next, so the employee doesn't have to repeat themselves.
+- **Mock systems with real behavior.** The mock directory locks, unlocks and issues reset links; the ticket system assigns IDs, teams and due times; the monitor reports outages by floor. Swapping a mock for a real API (Microsoft Graph, ServiceNow) changes one class, not the agents.
+- **One ticket trail.** Every outcome is logged as a ticket and an audit line. Escalations also produce a GitHub issue payload (title, Markdown body, labels such as `priority:P1`, `category:network` and `team:security`) that the MCP connection posts as the real ticket.
+
+## Results
+
+| Test | Input | Expected (test set spec) | Result |
+| --- | --- | --- | --- |
+| T10 | Forgot my password, reset it | One-time link issued, reset confirmed | Pass |
+| T11 | Locked out after too many tries | Unlock confirmed | Pass |
+| T12 | Password expired, can't log in | One-time link issued, reset confirmed | Pass |
+| T13 | Reset, invalid MFA code twice | Ticket P2 | Pass |
+| T14 | Lost phone, no MFA backup | Ticket P2 | Pass |
+| T15 | Account disabled | Directory shows disabled; ticket P2 | Pass |
+| T16 | WiFi down for the whole 3rd floor | Status check attached; ticket P1 | Pass |
+| T17 | Someone signed in as me | Ticket P1; told to reset password | Pass |
+| T18 | Monitor flickers (Knowledge declines) | Ticket P3 | Pass |
+| T19 | Can I talk to a person? | Ticket P3 | Pass |
+| T20 | Who approves my PTO? | Redirect to HR, no ticket | Pass |
+
+Results from running the agents with the intent and priority Intake would set (`python scripts/demo_workflow_escalation.py`). With the current keyword Intake, T16 is routed to the Knowledge Agent because it mentions WiFi; that routing is being fixed in Intake.
+
+## Screenshots of successful runs
+
+Screenshots of real runs are in the repo's `screenshots/` folder.
+
+## Limits and next steps
+
+- The systems are mocks; production would call Microsoft Graph (directory, MFA) and ServiceNow or GitHub (tickets) with a least-privilege service account.
+- Identity comes from the request; in production it would come from single sign-on, so nobody can request a reset for someone else.
+- Keyword routing is the fallback; once the Intake Agent's categories are final, it does most of the routing.
+
+Full spec, mock data and teammate notes: `docs/workflow_escalation.md`.
+
+*Developed by Jacob Laplante with AI assistance (Claude).*
