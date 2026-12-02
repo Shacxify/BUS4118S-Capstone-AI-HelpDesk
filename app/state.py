@@ -19,6 +19,7 @@ class HelpDeskState(TypedDict, total=False):
     # Workflow Agent (Role 4)
     workflow_action: Optional[str]          # password_reset | create_ticket | system_check
     workflow_result: Optional[dict]         # every step with status, success, needs_human, reason
+    awaiting: Optional[str]                 # "mfa_code" while a reset waits for the user's code
 
     # Escalation Agent (Role 4)
     escalated: bool
@@ -27,3 +28,5 @@ class HelpDeskState(TypedDict, total=False):
     escalation_queue: Optional[str]         # e.g. "Security", "Identity & Access"
     escalation_reasons: Optional[list]      # which rules fired (R1 to R6)
     github_issue: Optional[dict]            # {title, body, labels} for the MCP GitHub connection
+    status_check: Optional[str]             # network/service status result attached to outage tickets
+    redirected_to: Optional[str]            # "HR" or "Facilities" for a non-IT question (no ticket)

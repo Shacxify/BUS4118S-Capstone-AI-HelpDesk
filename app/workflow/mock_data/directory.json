@@ -1,6 +1,19 @@
 {
-  "_note": "Mock company directory (stands in for Active Directory / Entra ID). Fictional people. MFA behaviour is scripted so the demo is repeatable.",
+  "_note": "Mock company directory (stands in for Active Directory / Entra ID). Fictional people. test.user@company.com is the test-set account: switch its state with scripts/set_test_user.py (active, locked, disabled, no_mfa_backup). Mock MFA code: 482913 is valid, anything else is invalid.",
   "users": [
+    {
+      "email": "test.user@company.com",
+      "name": "Test User",
+      "department": "IT Test Account",
+      "status": "active",
+      "locked": false,
+      "failed_attempts": 0,
+      "mfa_method": "sms",
+      "mfa_phone_last4": "0042",
+      "password_last_set": "2026-10-01T09:00:00",
+      "must_change_password": false,
+      "remote_worker": false
+    },
     {
       "email": "jane.doe@company.com",
       "name": "Jane Doe",
@@ -9,10 +22,10 @@
       "locked": false,
       "failed_attempts": 0,
       "mfa_method": "authenticator_app",
-      "mfa_behavior": "approve",
       "password_last_set": "2026-09-01T09:00:00",
       "must_change_password": false,
-      "remote_worker": false
+      "remote_worker": false,
+      "mfa_phone_last4": "4471"
     },
     {
       "email": "sam.patel@company.com",
@@ -22,10 +35,10 @@
       "locked": true,
       "failed_attempts": 5,
       "mfa_method": "sms",
-      "mfa_behavior": "approve",
       "password_last_set": "2026-08-15T09:00:00",
       "must_change_password": false,
-      "remote_worker": true
+      "remote_worker": true,
+      "mfa_phone_last4": "2290"
     },
     {
       "email": "tom.lee@company.com",
@@ -35,10 +48,10 @@
       "locked": true,
       "failed_attempts": 7,
       "mfa_method": "none",
-      "mfa_behavior": "no_device",
       "password_last_set": "2026-07-10T09:00:00",
       "must_change_password": false,
-      "remote_worker": false
+      "remote_worker": false,
+      "mfa_phone_last4": null
     },
     {
       "email": "maria.garcia@company.com",
@@ -48,10 +61,10 @@
       "locked": false,
       "failed_attempts": 0,
       "mfa_method": "authenticator_app",
-      "mfa_behavior": "deny",
       "password_last_set": "2026-10-02T09:00:00",
       "must_change_password": false,
-      "remote_worker": false
+      "remote_worker": false,
+      "mfa_phone_last4": "8812"
     },
     {
       "email": "alex.kim@company.com",
@@ -61,10 +74,10 @@
       "locked": false,
       "failed_attempts": 0,
       "mfa_method": "authenticator_app",
-      "mfa_behavior": "approve",
       "password_last_set": "2026-06-20T09:00:00",
       "must_change_password": false,
-      "remote_worker": false
+      "remote_worker": false,
+      "mfa_phone_last4": "3307"
     },
     {
       "email": "johannkurzweil.deboda@company.com",
@@ -74,10 +87,10 @@
       "locked": true,
       "failed_attempts": 6,
       "mfa_method": "sms",
-      "mfa_behavior": "approve",
       "password_last_set": "2026-09-20T09:00:00",
       "must_change_password": false,
-      "remote_worker": false
+      "remote_worker": false,
+      "mfa_phone_last4": "6125"
     }
   ]
 }
