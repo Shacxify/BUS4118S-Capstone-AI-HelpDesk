@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-DEMO_REQUESTER = "jane.doe@company.com"
+DEMO_REQUESTER = "test.user@company.com"  # the test-set account
 
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 
@@ -42,7 +42,8 @@ def requester(state: dict) -> str:
 
 
 def category(state: dict) -> str:
-    for key in ("intake_category", "category", "intent"):
+    """Intent/category from Intake. The intent (test-set labels) is more specific, so it's read first."""
+    for key in ("intent", "intake_category", "category"):
         value = state.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip().lower()
@@ -50,8 +51,11 @@ def category(state: dict) -> str:
 
 
 def priority(state: dict) -> str:
+    """Priority from Intake as P1-P3 (accepts low/medium/high too), or "" if not set."""
+    from .mock_systems import normalize_priority
+
     for key in ("intake_priority", "priority"):
         value = state.get(key)
         if isinstance(value, str) and value.strip():
-            return value.strip().lower()
+            return normalize_priority(value)
     return ""

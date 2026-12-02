@@ -3,9 +3,10 @@
 Owner: Jacob Laplante (Role 4, Workflow and Escalation Engineer)
 
 Three automations (app/workflow/automations.py):
-- Password reset: find account, check status, verify with MFA, unlock,
-  set a one-time password, send it to the verified phone/app (never the chat),
-  log a resolved ticket.
+- Password reset / account unlock (two messages): find account, check status,
+  send a 6-digit MFA code; then check the code (2 tries), unlock, and issue a
+  one-time link where the user sets a new password. The password is never
+  typed in chat. Writes an audit line and a resolved ticket.
 - Ticket creation: classify category and priority, check for duplicates,
   open the ticket with a team and a due time.
 - Log / system check: service status and recent errors, plus the requester's
@@ -36,7 +37,10 @@ def workflow_agent(state: HelpDeskState) -> HelpDeskState:
         "workflow_action": result.action,
         "workflow_result": result.to_dict(),
         "answer": result.message,
-        "resolved": not result.needs_human,
+        # Waiting for the MFA code isn't resolved yet, but it isn't an escalation either:
+        # the graph ends the turn and the next message carries the code.
+        "resolved": not result.needs_human and not result.awaiting,
+        "awaiting": result.awaiting or None,
         "ticket_id": result.ticket_id,
     }
     if result.needs_human:

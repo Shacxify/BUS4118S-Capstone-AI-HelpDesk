@@ -91,7 +91,8 @@ python -m app.graph "I can't connect to Company-Secure WiFi"
 Runs the password reset, ticket creation, and system check automations plus the escalation hand-off on mock systems. Locally:
 
 ```bash
-python scripts/demo_workflow_escalation.py        # 10 scenarios
+python scripts/demo_workflow_escalation.py        # 14 scenarios, incl. test set T10-T20
+python scripts/set_test_user.py locked            # test.user state: active | locked | disabled | no_mfa_backup
 python -m pytest tests -q                         # offline tests
 ```
 

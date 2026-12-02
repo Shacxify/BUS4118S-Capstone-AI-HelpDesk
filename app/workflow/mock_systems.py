@@ -1,14 +1,19 @@
 """Mock back-end systems the Workflow Agent acts on.
 
-Three stand-ins for real IT systems, all backed by JSON files so the demo needs
-no accounts, network, or admin rights:
+Stand-ins for real IT systems, all backed by JSON files so the demo needs no
+accounts, network, or admin rights:
 
-  MockDirectory    - the user directory (think Active Directory / Entra ID)
-  MockTicketSystem - the help desk ticket queue (think ServiceNow)
-  MockMonitor      - service status and the sign-in log (think a status page + log store)
+  MockDirectory    - the user directory and MFA (think Active Directory / Entra ID)
+  MockTicketSystem - the help desk ticket queue (think ServiceNow or GitHub Issues)
+  MockMonitor      - service status, network status by floor, and the sign-in log
+  MockOutbox       - where MFA codes and notices are "sent" (SMS / authenticator)
+  AuditLog         - one line per reset, unlock and escalation (user, action, time, result)
 
 The seed data lives in app/workflow/mock_data/. Every run works on a copy in
 .runtime/ so the seed files never change. Call reset() to start clean.
+
+Mock MFA: the code sent is always 482913 (the test-set value); anything else is
+wrong. Two wrong codes and the reset stops and escalates.
 """
 
 from __future__ import annotations
@@ -16,19 +21,50 @@ from __future__ import annotations
 import json
 import secrets
 import shutil
-import string
 from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 SEED_DIR = Path(__file__).parent / "mock_data"
 RUNTIME_DIR = Path(__file__).resolve().parents[2] / ".runtime"
 
-# Hours until a ticket is due, by priority (simple SLA table for the demo).
-SLA_HOURS = {"critical": 1, "high": 4, "medium": 8, "low": 24}
+VALID_MFA_CODE = "482913"
+MFA_TRIES = 2
+
+# Priority levels from the Product Design Doc:
+#   P1 security incident or multi-user outage, P2 one user blocked, P3 how-to or partial issue.
+PRIORITIES = ["P3", "P2", "P1"]  # lowest to highest
+SLA_HOURS = {"P1": 1, "P2": 4, "P3": 8}  # business hours to first response
+
+TEST_USER = "test.user@company.com"
+TEST_USER_STATES = {
+    "active": {"status": "active", "locked": False, "failed_attempts": 0, "mfa_method": "sms", "mfa_phone_last4": "0042"},
+    "locked": {"status": "active", "locked": True, "failed_attempts": 5, "mfa_method": "sms", "mfa_phone_last4": "0042"},
+    "disabled": {"status": "disabled", "locked": False, "failed_attempts": 0, "mfa_method": "sms", "mfa_phone_last4": "0042"},
+    "no_mfa_backup": {"status": "active", "locked": True, "failed_attempts": 5, "mfa_method": "none", "mfa_phone_last4": None},
+}
+
+
+COMPANY_TZ = ZoneInfo("America/Los_Angeles")  # help desk hours are Pacific time
 
 
 def now() -> datetime:
-    return datetime.now().replace(microsecond=0)
+    """Company local time (naive), whatever time zone the machine running the demo is in."""
+    return datetime.now(COMPANY_TZ).replace(microsecond=0, tzinfo=None)
+
+
+def normalize_priority(value: str | None, default: str = "P3") -> str:
+    """Accept P1-P3 or the older low/medium/high/critical words."""
+    v = (value or "").strip().lower()
+    return {
+        "p1": "P1", "critical": "P1", "urgent": "P1",
+        "p2": "P2", "high": "P2",
+        "p3": "P3", "medium": "P3", "low": "P3",
+    }.get(v, default)
+
+
+def higher(a: str, b: str) -> str:
+    return a if PRIORITIES.index(a) >= PRIORITIES.index(b) else b
 
 
 def _runtime_file(name: str) -> Path:
@@ -58,7 +94,7 @@ def reset() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# Directory
+# Directory and MFA
 # --------------------------------------------------------------------------- #
 class MockDirectory:
     FILE = "directory.json"
@@ -74,85 +110,100 @@ class MockDirectory:
         data = _load(self.FILE)
         for user in data["users"]:
             if user["email"] == email:
-                user.update(changes)
+                for key, value in changes.items():
+                    if value is None and key.startswith("_drop_"):
+                        user.pop(key[6:], None)
+                    else:
+                        user[key] = value
                 _save(self.FILE, data)
                 return user
         raise KeyError(email)
 
-    def send_mfa_push(self, email: str) -> str:
-        """Ask the user to approve on their MFA device.
+    def set_test_user_state(self, state: str) -> dict:
+        """Put test.user@company.com into one of: active, locked, disabled, no_mfa_backup."""
+        if state not in TEST_USER_STATES:
+            raise ValueError(f"state must be one of {', '.join(TEST_USER_STATES)}")
+        self._update(TEST_USER, _drop_pending=None, _drop_reset_link=None, **TEST_USER_STATES[state])
+        return self.get_user(TEST_USER)
 
-        Returns "approved", "denied", or "no_device". The mock answers from the
-        user's scripted mfa_behavior so the demo is repeatable.
-        """
+    # --- MFA code flow (two tries) ---
+    def send_mfa_code(self, email: str, action: str, request: str = "", steps: list | None = None) -> dict:
+        """Start verification: 'send' a code and remember what it's for (and what was already done)."""
         user = self.get_user(email)
-        if not user or user["mfa_method"] == "none":
-            return "no_device"
-        return {"approve": "approved", "deny": "denied"}.get(user["mfa_behavior"], "no_device")
+        pending = {"action": action, "tries_left": MFA_TRIES, "sent_at": now().isoformat(),
+                   "request": request, "steps": steps or []}
+        self._update(email, pending=pending)
+        MockOutbox().send(
+            to=email,
+            channel="text message" if user["mfa_method"] == "sms" else "authenticator app",
+            subject="Your verification code",
+            body=f"Your IT help desk verification code is {VALID_MFA_CODE}. IT will never ask for your password.",
+        )
+        return pending
 
+    def pending(self, email: str) -> dict | None:
+        user = self.get_user(email)
+        return user.get("pending") if user else None
+
+    def check_mfa_code(self, email: str, code: str) -> tuple[bool, int]:
+        """Returns (correct, tries_left). Clears the pending request when it's used up."""
+        pending = self.pending(email) or {}
+        if code.strip() == VALID_MFA_CODE:
+            return True, pending.get("tries_left", 0)
+        tries_left = max(pending.get("tries_left", 1) - 1, 0)
+        if tries_left:
+            pending["tries_left"] = tries_left
+            self._update(email, pending=pending)
+        else:
+            self._update(email, _drop_pending=None)
+        return False, tries_left
+
+    def clear_pending(self, email: str) -> None:
+        self._update(email, _drop_pending=None)
+
+    # --- account changes ---
     def unlock(self, email: str) -> dict:
         return self._update(email, locked=False, failed_attempts=0)
 
-    def set_temporary_password(self, email: str) -> str:
-        """Set a one-time password the user must change at next sign-in.
-
-        The password is returned to the caller so it can be sent to the user's
-        verified channel. The directory only keeps a masked marker, never the
-        password itself.
-        """
-        password = generate_password()
-        self._update(
-            email,
-            password_last_set=now().isoformat(),
-            must_change_password=True,
-            temp_password_hint=f"{password[:2]}{'*' * (len(password) - 2)}",
-        )
-        return password
-
-
-def generate_password(length: int = 16) -> str:
-    """Random password that meets the policy in the password guide, section 2:
-    12+ characters with an uppercase letter, a lowercase letter, a number and a symbol."""
-    symbols = "!@#$%"
-    pools = [string.ascii_uppercase, string.ascii_lowercase, string.digits, symbols]
-    chars = [secrets.choice(pool) for pool in pools]
-    everything = "".join(pools)
-    chars += [secrets.choice(everything) for _ in range(length - len(chars))]
-    secrets.SystemRandom().shuffle(chars)
-    return "".join(chars)
-
-
-def meets_policy(password: str) -> bool:
-    return (
-        len(password) >= 12
-        and any(c.isupper() for c in password)
-        and any(c.islower() for c in password)
-        and any(c.isdigit() for c in password)
-        and any(c in "!@#$%" for c in password)
-    )
+    def issue_reset_link(self, email: str, minutes: int = 15) -> str:
+        """One-time link where the user sets their own new password. The password never passes through chat."""
+        token = secrets.token_urlsafe(12)
+        expires = (now() + timedelta(minutes=minutes)).isoformat()
+        self._update(email, reset_link={"token": token, "expires_at": expires}, must_change_password=True)
+        return f"https://password.company.com/set?token={token}"
 
 
 # --------------------------------------------------------------------------- #
-# Outbox: where one-time passwords and notices are "sent"
+# Outbox and audit log
 # --------------------------------------------------------------------------- #
 class MockOutbox:
-    """Stands in for sending an SMS or email to the user's verified contact.
-
-    The temporary password goes here, never into the chat transcript.
-    """
+    """Stands in for sending an SMS or authenticator notification to the user's verified device."""
 
     FILE = "outbox.json"
 
     def send(self, to: str, channel: str, subject: str, body: str) -> dict:
         data = _load(self.FILE)
-        messages = data.setdefault("messages", [])
         msg = {"time": now().isoformat(), "to": to, "channel": channel, "subject": subject, "body": body}
-        messages.append(msg)
+        data.setdefault("messages", []).append(msg)
         _save(self.FILE, data)
         return msg
 
     def messages_for(self, email: str) -> list[dict]:
         return [m for m in _load(self.FILE).get("messages", []) if m["to"] == email]
+
+
+class AuditLog:
+    FILE = "audit.json"
+
+    def write(self, user: str, action: str, result: str) -> dict:
+        data = _load(self.FILE)
+        line = {"time": now().isoformat(), "user": user, "action": action, "result": result}
+        data.setdefault("lines", []).append(line)
+        _save(self.FILE, data)
+        return line
+
+    def lines(self) -> list[dict]:
+        return _load(self.FILE).get("lines", [])
 
 
 # --------------------------------------------------------------------------- #
@@ -167,13 +218,13 @@ class MockTicketSystem:
         title: str,
         description: str,
         requester: str,
-        category: str = "general",
-        priority: str = "medium",
+        category: str = "other",
+        priority: str = "P3",
         status: str = "open",
         assigned_to: str = "Service Desk (Tier 1)",
         source: str = "AI help desk",
     ) -> dict:
-        priority = priority if priority in SLA_HOURS else "medium"
+        priority = normalize_priority(priority)
         data = _load(self.FILE)
         tickets = data.setdefault("tickets", [])
         created = now()
@@ -233,6 +284,9 @@ class MockMonitor:
 
     def all_services(self) -> dict:
         return _load(self.FILE)["services"]
+
+    def floor_status(self, floor: str) -> dict | None:
+        return _load(self.FILE).get("floors", {}).get(str(floor))
 
     def signin_events(self, email: str) -> list[dict]:
         return [e for e in _load(self.FILE)["signin_log"] if e["user"] == email]
