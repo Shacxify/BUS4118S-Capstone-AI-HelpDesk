@@ -13,7 +13,7 @@
 | Folder | Owner |
 |---|---|
 | `app/agents/intake.py` | TBD |
-| `app/agents/knowledge.py` + `kb/` | TBD |
+| `app/agents/knowledge.py` + `app/knowledge/` + `kb/` | Johann De Boda |
 | `app/agents/workflow.py` + `app/workflow/` | Jacob Laplante |
 | `app/agents/escalation.py` + `app/escalation/` | Jacob Laplante |
 | `app/graph.py` | TBD |

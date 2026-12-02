@@ -16,6 +16,12 @@ class HelpDeskState(TypedDict, total=False):
     # Who is asking. Comes from single sign-on in production; the demo user if missing.
     user_email: Optional[str]
 
+    # Knowledge Agent (Role 3)
+    rag_query: Optional[str]                # the question it searched for
+    retrieved_docs: Optional[list]          # top sections from Pinecone, with scores
+    knowledge_answer: Optional[str]         # cited answer, or the decline message
+    escalation_required: bool               # True when the guides don't cover it
+
     # Workflow Agent (Role 4)
     workflow_action: Optional[str]          # password_reset | create_ticket | system_check
     workflow_result: Optional[dict]         # every step with status, success, needs_human, reason
