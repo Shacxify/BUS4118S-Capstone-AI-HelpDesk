@@ -52,7 +52,15 @@ Results from running the agents with the intent and priority Intake would set (`
 
 ## Screenshots of successful runs
 
-Screenshots of real runs are in the repo's `screenshots/` folder.
+Screenshots of real runs in Google Colab (Dec 2), in the repo's `screenshots/` folder:
+
+| File | Shows |
+| --- | --- |
+| `workflow_01_summary_T10-T20.png` | All 14 demo scenarios; T10 to T20 give the expected outcome |
+| `workflow_02_T10_password_reset.png` | T10: two-message reset, MFA code, one-time link, no password in chat |
+| `workflow_03_T16_floor_outage_part1.png`, `workflow_04_T16_floor_outage_part2.png` | T16: floor 3 outage found in the status log, escalated P1 to Network Operations with the hand-off and GitHub issue |
+| `workflow_05_tests_41_passed.png` | 41 offline tests passing |
+| `workflow_06_full_langgraph_reset.txt` | The same reset through the real LangGraph graph (`app/graph.py`): Intake → Workflow, then the code routed back to Workflow |
 
 ## Limits and next steps
 
