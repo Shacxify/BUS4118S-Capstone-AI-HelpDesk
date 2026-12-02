@@ -1,0 +1,19 @@
+id,question,expected,kind
+q01,My laptop says it's connected to WiFi but nothing loads,wifi_network_guide-4.2,in
+q02,Which WiFi network should I join at the office?,wifi_network_guide-2|wifi_network_guide-3,in
+q03,WiFi keeps giving me an authentication error,wifi_network_guide-4.4,in
+q04,How do I flush the DNS cache on a Mac?,wifi_network_guide-8,in
+q05,My VPN keeps disconnecting when I work from home,wifi_network_guide-6,in
+q06,The internet is really slow in the big conference room,wifi_network_guide-4.3|wifi_network_guide-5,in
+q07,What are the rules for a new password?,password_reset_guide-2,in
+q08,I typed my password wrong too many times and now I'm locked out,password_reset_guide-4.2|password_reset_guide-4.1,in
+q09,I got a new phone. How do I move my authenticator app?,password_reset_guide-5.2,in
+q10,I'm getting MFA approval requests I didn't ask for,password_reset_guide-5.3,in
+q11,How do I install Zoom on my work laptop?,software_install_guide-3|software_install_guide-2,in
+q12,Software install failed with error 1603,software_install_guide-5.3,in
+q13,Outlook says Unlicensed Product,software_install_guide-8,in
+q14,Am I allowed to install a personal VPN app?,software_install_guide-10,in
+q15,How many weeks of parental leave do we get?,DECLINE,out
+q16,The printer on the third floor is jammed,DECLINE,out
+q17,What's on the cafeteria menu today?,DECLINE,out
+q18,How do I get reimbursed for a monitor I bought?,DECLINE,out

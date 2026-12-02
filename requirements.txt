@@ -6,4 +6,5 @@ langchain-community
 langchain-text-splitters
 chromadb
 pypdf
+pinecone>=10.1.0
 python-dotenv
