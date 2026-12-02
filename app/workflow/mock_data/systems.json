@@ -1,0 +1,57 @@
+{
+  "_note": "Mock monitoring data (stands in for a status page plus a log store). 'down' and 'degraded' services trigger escalation.",
+  "services": {
+    "email": {
+      "display_name": "Email (Exchange Online)",
+      "status": "operational",
+      "aliases": ["email", "outlook", "mail", "exchange"],
+      "recent_errors": []
+    },
+    "vpn": {
+      "display_name": "VPN (GlobalProtect)",
+      "status": "degraded",
+      "aliases": ["vpn", "globalprotect", "remote access"],
+      "recent_errors": [
+        {"time": "2026-12-01T08:42:00", "code": "VPN-504", "message": "Gateway gw-west-2 timing out on 38% of connections"},
+        {"time": "2026-12-01T08:55:00", "code": "VPN-504", "message": "Gateway gw-west-2 timing out on 41% of connections"}
+      ]
+    },
+    "wifi": {
+      "display_name": "Company-Secure WiFi",
+      "status": "operational",
+      "aliases": ["wifi", "wi-fi", "wireless", "company-secure", "internet", "network"],
+      "recent_errors": []
+    },
+    "sso": {
+      "display_name": "Single sign-on (Okta)",
+      "status": "operational",
+      "aliases": ["sso", "okta", "single sign-on", "login portal"],
+      "recent_errors": []
+    },
+    "printing": {
+      "display_name": "Printing (PaperCut)",
+      "status": "down",
+      "aliases": ["printer", "printing", "print", "papercut"],
+      "recent_errors": [
+        {"time": "2026-12-01T07:15:00", "code": "PRN-500", "message": "Print server prn-01 not responding"},
+        {"time": "2026-12-01T07:30:00", "code": "PRN-500", "message": "Print queue backlog 214 jobs"}
+      ]
+    },
+    "teams": {
+      "display_name": "Microsoft Teams",
+      "status": "operational",
+      "aliases": ["teams", "chat", "video call", "meeting"],
+      "recent_errors": []
+    }
+  },
+  "signin_log": [
+    {"time": "2026-12-01T08:01:00", "user": "sam.patel@company.com", "result": "failure", "reason": "bad_password", "source": "VPN client"},
+    {"time": "2026-12-01T08:01:30", "user": "sam.patel@company.com", "result": "failure", "reason": "bad_password", "source": "VPN client"},
+    {"time": "2026-12-01T08:02:00", "user": "sam.patel@company.com", "result": "failure", "reason": "bad_password", "source": "iPhone Mail"},
+    {"time": "2026-12-01T08:02:30", "user": "sam.patel@company.com", "result": "failure", "reason": "bad_password", "source": "iPhone Mail"},
+    {"time": "2026-12-01T08:03:00", "user": "sam.patel@company.com", "result": "locked", "reason": "lockout_threshold", "source": "iPhone Mail"},
+    {"time": "2026-12-01T06:12:00", "user": "tom.lee@company.com", "result": "failure", "reason": "bad_password", "source": "Unknown IP 203.0.113.50 (overseas)"},
+    {"time": "2026-12-01T06:12:20", "user": "tom.lee@company.com", "result": "failure", "reason": "bad_password", "source": "Unknown IP 203.0.113.50 (overseas)"},
+    {"time": "2026-12-01T06:12:40", "user": "tom.lee@company.com", "result": "locked", "reason": "lockout_threshold", "source": "Unknown IP 203.0.113.50 (overseas)"}
+  ]
+}

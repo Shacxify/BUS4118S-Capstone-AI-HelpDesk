@@ -16,7 +16,7 @@ A LangGraph multi-agent system that handles three IT support use cases:
 | Samera Hayer | TBD |
 | Musa Rana | TBD |
 | Johann De Boda | TBD |
-| Jacob LaPlante | TBD |
+| Jacob Laplante | Workflow and Escalation Engineer |
 | Ebaad Usmani | TBD |
 
 Roles match the project plan in the shared Drive folder.
@@ -83,6 +83,19 @@ Set `LLM_PROVIDER=ollama` in `.env`. Switch to `LLM_PROVIDER=openai` for final t
 ```bash
 python -m app.graph "I can't connect to Company-Secure WiFi"
 ```
+
+### Workflow and Escalation demo (no install, no API key)
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Shacxify/BUS4118S-Capstone-AI-HelpDesk/blob/main/notebooks/workflow_escalation_demo.ipynb)
+
+Runs the password reset, ticket creation, and system check automations plus the escalation hand-off on mock systems. Locally:
+
+```bash
+python scripts/demo_workflow_escalation.py        # 10 scenarios
+python -m pytest tests -q                         # offline tests
+```
+
+Details: `docs/workflow_escalation.md`.
 
 ## Submission checklist (due Dec 15, 11:59pm)
 

@@ -1,0 +1,83 @@
+{
+  "_note": "Mock company directory (stands in for Active Directory / Entra ID). Fictional people. MFA behaviour is scripted so the demo is repeatable.",
+  "users": [
+    {
+      "email": "jane.doe@company.com",
+      "name": "Jane Doe",
+      "department": "Finance",
+      "status": "active",
+      "locked": false,
+      "failed_attempts": 0,
+      "mfa_method": "authenticator_app",
+      "mfa_behavior": "approve",
+      "password_last_set": "2026-09-01T09:00:00",
+      "must_change_password": false,
+      "remote_worker": false
+    },
+    {
+      "email": "sam.patel@company.com",
+      "name": "Sam Patel",
+      "department": "Sales",
+      "status": "active",
+      "locked": true,
+      "failed_attempts": 5,
+      "mfa_method": "sms",
+      "mfa_behavior": "approve",
+      "password_last_set": "2026-08-15T09:00:00",
+      "must_change_password": false,
+      "remote_worker": true
+    },
+    {
+      "email": "tom.lee@company.com",
+      "name": "Tom Lee",
+      "department": "Operations",
+      "status": "active",
+      "locked": true,
+      "failed_attempts": 7,
+      "mfa_method": "none",
+      "mfa_behavior": "no_device",
+      "password_last_set": "2026-07-10T09:00:00",
+      "must_change_password": false,
+      "remote_worker": false
+    },
+    {
+      "email": "maria.garcia@company.com",
+      "name": "Maria Garcia",
+      "department": "HR",
+      "status": "active",
+      "locked": false,
+      "failed_attempts": 0,
+      "mfa_method": "authenticator_app",
+      "mfa_behavior": "deny",
+      "password_last_set": "2026-10-02T09:00:00",
+      "must_change_password": false,
+      "remote_worker": false
+    },
+    {
+      "email": "alex.kim@company.com",
+      "name": "Alex Kim",
+      "department": "Engineering",
+      "status": "disabled",
+      "locked": false,
+      "failed_attempts": 0,
+      "mfa_method": "authenticator_app",
+      "mfa_behavior": "approve",
+      "password_last_set": "2026-06-20T09:00:00",
+      "must_change_password": false,
+      "remote_worker": false
+    },
+    {
+      "email": "johannkurzweil.deboda@company.com",
+      "name": "Johann De Boda",
+      "department": "Information Systems",
+      "status": "active",
+      "locked": true,
+      "failed_attempts": 6,
+      "mfa_method": "sms",
+      "mfa_behavior": "approve",
+      "password_last_set": "2026-09-20T09:00:00",
+      "must_change_password": false,
+      "remote_worker": false
+    }
+  ]
+}
