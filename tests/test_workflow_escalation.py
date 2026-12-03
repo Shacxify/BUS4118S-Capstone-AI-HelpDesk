@@ -2,7 +2,9 @@
 
 Run from the repo root:  python -m pytest tests -q
 No LangGraph, model or API key needed. Cases T10-T20 follow Musa's test set
-("Wireframe and Test Set Spec"): mock MFA code 482913 valid, 000000 invalid.
+(test_set_20_tickets): mock MFA code 482913 valid, 000000 invalid. The turns
+match the sheet: reset/unlock = request, work email, code; hand-offs show a
+summary first and "yes" creates the ticket (security skips the confirmation).
 """
 
 import sys
@@ -17,7 +19,7 @@ from app.agents.escalation import escalation_agent  # noqa: E402
 from app.agents.workflow import workflow_agent  # noqa: E402
 from app.escalation.handoff import escalate, is_after_hours  # noqa: E402
 from app.escalation.rules import evaluate, route_after_workflow  # noqa: E402
-from app.workflow import mock_systems  # noqa: E402
+from app.workflow import conversation, mock_systems  # noqa: E402
 from app.workflow.automations import create_ticket, system_check  # noqa: E402
 from app.workflow.mock_systems import (  # noqa: E402
     TEST_USER, AuditLog, MockDirectory, MockOutbox, MockTicketSystem, normalize_priority,
@@ -25,6 +27,7 @@ from app.workflow.mock_systems import (  # noqa: E402
 from app.workflow.router import choose_action, has_pending_code  # noqa: E402
 
 GOOD, BAD = "482913", "000000"
+YES = "Yes, that's right. Please create the ticket."
 
 
 @pytest.fixture(autouse=True)
@@ -35,12 +38,26 @@ def fresh_data():
 
 
 def turn(message, email=TEST_USER, **extra):
-    """One message through the same path as the graph: workflow -> route -> escalation."""
+    """One message through the same path as the graph after Intake.
+
+    A reply the conversation is waiting for goes back to the agent that asked
+    (conversation.route_for); otherwise workflow -> rules -> escalation.
+    """
     state = {"user_message": message, "user_email": email, **extra}
+    if conversation.route_for(message, email) == "escalation":
+        state.update(escalation_agent(state))
+        return state
     state.update(workflow_agent(state))
     if route_after_workflow(state) == "escalation":
         state.update(escalation_agent(state))
     return state
+
+
+def start(message, email=TEST_USER, **extra):
+    """Request, then the work email (the first two turns of a reset/unlock)."""
+    first = turn(message, email, **extra)
+    assert first["awaiting"] == "work_email" and "work email" in first["answer"]
+    return turn(email)
 
 
 def set_user(state):
@@ -75,7 +92,7 @@ def test_priority_words_are_normalized():
 
 # ---------- UC2: reset and unlock (T10-T15) ----------
 def test_T10_reset_two_messages_and_link():
-    first = turn("Forgot my password, reset it", intent="password_reset")
+    first = start("Forgot my password, reset it", intent="password_reset")
     assert first["awaiting"] == "mfa_code" and not first.get("escalated")
     assert route_after_workflow(first) == "__end__"
     assert has_pending_code(GOOD, TEST_USER)
@@ -88,7 +105,7 @@ def test_T10_reset_two_messages_and_link():
 
 def test_T11_unlock():
     set_user("locked")
-    turn("Locked out after too many tries", intent="account_unlock")
+    start("Locked out after too many tries", intent="account_unlock")
     out = turn(GOOD)
     assert out["resolved"] and "unlocked" in out["answer"]
     assert MockDirectory().get_user(TEST_USER)["locked"] is False
@@ -96,31 +113,39 @@ def test_T11_unlock():
 
 
 def test_T13_wrong_code_twice_escalates_p2():
-    turn("Reset my password", intent="password_reset")
+    start("Reset my password", intent="password_reset")
     once = turn(BAD)
     assert once["awaiting"] == "mfa_code" and "1 try left" in once["answer"]
     twice = turn(BAD)
-    assert twice["escalated"] and twice["escalation_priority"] == "P2"
-    assert twice["github_issue"]["title"].endswith("Reset my password")  # original request, not the code
-    assert "Find account" in twice["escalation_summary"]                  # earlier steps carried over
+    assert twice["awaiting"] == "confirm_ticket" and twice["escalation_priority"] == "P2"
+    assert not MockTicketSystem().all() or all(t["status"] == "resolved" for t in MockTicketSystem().all())
+    out = turn(YES)
+    assert out["escalated"] and out["escalation_priority"] == "P2" and out["ticket_id"] in out["answer"]
+    assert out["github_issue"]["title"].endswith("Reset my password")    # original request, not the code
+    assert "Find account" in out["escalation_summary"]                    # earlier steps carried over
     assert MockDirectory().pending(TEST_USER) is None
 
 
 def test_T14_no_mfa_backup_escalates_p2():
     set_user("no_mfa_backup")
-    out = turn("Lost my phone, can't get an MFA code", intent="password_reset")
+    start("Lost my phone, can't get an MFA code", intent="password_reset")
+    more = turn("I don't have a backup code either.")
+    assert more["awaiting"] == "confirm_ticket" and "I don't have a backup code either." in more["answer"]
+    out = turn(YES)
+    assert "I don't have a backup code either." in out["escalation_summary"]  # their detail is in the hand-off
     assert out["escalated"] and out["escalation_priority"] == "P2" and out["escalation_queue"] == "Identity & Access"
 
 
 def test_T15_disabled_escalates_p2():
     set_user("disabled")
-    out = turn("My screen says my account is disabled", intent="account_unlock")
+    start("My screen says my account is disabled", intent="account_unlock")
+    out = turn(YES)
     assert out["escalated"] and out["escalation_priority"] == "P2"
     assert MockDirectory().get_user(TEST_USER)["status"] == "disabled"
 
 
 def test_password_never_in_chat():
-    turn("Reset my password", intent="password_reset")
+    start("Reset my password", intent="password_reset")
     out = turn(GOOD)
     text = str(out)
     assert "password is" not in text.lower()
@@ -132,13 +157,16 @@ def test_code_without_pending_reset_is_not_captured():
 
 
 def test_reset_under_five_minutes():
-    turn("Reset my password", intent="password_reset")
+    start("Reset my password", intent="password_reset")
     assert turn(GOOD)["workflow_result"]["duration_s"] < 300
 
 
 # ---------- UC3: triage and escalation (T16-T20) ----------
 def test_T16_floor_outage_p1_with_status_attached():
-    out = turn("WiFi is down for the whole 3rd floor", intent="report_issue", priority="P1")
+    preview = turn("WiFi is down for the whole 3rd floor", intent="report_issue", priority="P1")
+    assert preview["awaiting"] == "confirm_ticket" and "Floor 3: outage" in preview["answer"]
+    turn("I'm on floor 3.")
+    out = turn(YES)
     assert out["escalated"] and out["escalation_priority"] == "P1"
     assert out["escalation_queue"] == "Network Operations"
     assert "Floor 3: outage since 9:12am" in out["status_check"]
@@ -147,7 +175,7 @@ def test_T16_floor_outage_p1_with_status_attached():
 
 def test_outage_reported_straight_to_escalation_still_gets_status_check():
     out = escalation_agent({"user_message": "WiFi is down for the whole 3rd floor", "user_email": TEST_USER})
-    assert out["escalated"] and "Floor 3" in out["status_check"]
+    assert out["awaiting"] == "confirm_ticket" and "Floor 3" in out["status_check"]
 
 
 def test_other_floor_is_fine():
@@ -168,18 +196,24 @@ def test_T17_security_p1():
 
 
 def test_T18_knowledge_decline_p3():
-    out = escalation_agent({"user_message": "Monitor flickers and won't turn on", "user_email": TEST_USER,
-                            "category": "hardware", "resolved": False, "knowledge_answer": "declined",
-                            "retrieved_docs": [{"id": "software_install_guide-3", "title": "Software §3", "score": 0.24}],
-                            "escalation_reason": "No section scored above the cutoff."})
+    escalation_agent({"user_message": "Monitor flickers and won't turn on", "user_email": TEST_USER,
+                      "category": "hardware", "resolved": False, "knowledge_answer": "declined",
+                      "retrieved_docs": [{"id": "software_install_guide-3", "title": "Software §3", "score": 0.24}],
+                      "escalation_reason": "No section scored above the cutoff."})
+    out = turn(YES)
     assert out["escalated"] and out["escalation_priority"] == "P3"
     assert "Software §3" in out["escalation_summary"]  # KB sections listed
     assert "category:hardware" in out["github_issue"]["labels"]
 
 
 def test_T19_person_request_p3():
-    out = turn("Can I talk to a person?", intent="report_issue", priority="P3")
+    ask = turn("Can I talk to a person?", intent="report_issue", priority="P3")
+    assert ask["awaiting"] == "details" and "what's going on" in ask["answer"]
+    preview = turn("My laptop keeps freezing and I'd like someone to look at it.")
+    assert preview["awaiting"] == "confirm_ticket"
+    out = turn(YES)
     assert out["escalated"] and out["escalation_priority"] == "P3"
+    assert "laptop keeps freezing" in out["escalation_summary"]
 
 
 def test_T20_non_it_redirect_no_ticket():
@@ -190,9 +224,10 @@ def test_T20_non_it_redirect_no_ticket():
 
 
 def test_summary_has_every_field():
-    turn("Reset my password", intent="password_reset")
+    start("Reset my password", intent="password_reset")
     turn(BAD)
-    out = turn(BAD)
+    turn(BAD)
+    out = turn(YES)
     for part in ["Category:", "Priority:", "Issue", "Reason for escalation", "Already tried",
                  "KB sections checked", "Status check result", "Suggested next step"]:
         assert part in out["escalation_summary"], part
@@ -254,7 +289,9 @@ def test_repeat_contact_rule():
 
 
 def test_escalation_always_hands_off_when_reached():
-    out = escalation_agent({"user_message": "Something weird is happening", "category": "unknown"})
+    preview = escalation_agent({"user_message": "Something weird is happening", "category": "unknown"})
+    assert preview["awaiting"] == "confirm_ticket" and any(r.startswith("R6") for r in preview["escalation_reasons"])
+    out = escalation_agent({"user_message": "yes"})
     assert out["escalated"] and out["ticket_id"] and "R6" in out["escalation_reason"]
 
 
@@ -272,5 +309,43 @@ def test_test_user_states():
 
 
 def test_mfa_code_goes_to_outbox():
-    turn("Reset my password", intent="password_reset")
+    start("Reset my password", intent="password_reset")
     assert GOOD in MockOutbox().messages_for(TEST_USER)[-1]["body"]
+
+
+# ---------- multi-turn conversation ----------
+def test_email_in_first_message_skips_the_question():
+    out = turn("Reset my password, I'm test.user@company.com", intent="password_reset")
+    assert out["awaiting"] == "mfa_code"
+
+
+def test_replies_route_back_to_the_agent_that_asked():
+    assert conversation.route_for(GOOD, TEST_USER) is None              # nothing waiting yet
+    turn("Reset my password", intent="password_reset")
+    assert conversation.route_for(TEST_USER, TEST_USER) == "workflow"    # the work email
+    turn(TEST_USER)
+    assert conversation.route_for(GOOD, TEST_USER) == "workflow"         # the code
+    turn("Someone else's laptop is broken", email="jane.doe@company.com", category="hardware")
+    assert conversation.route_for("yes", TEST_USER) is None              # "yes" isn't an answer to a code
+
+
+def test_security_creates_ticket_without_confirming():
+    out = turn("Someone signed in as me", intent="report_issue", priority="P1")
+    assert out["escalated"] and out["ticket_id"] and out.get("awaiting") is None
+
+
+def test_saying_no_cancels_the_ticket():
+    escalation_agent({"user_message": "Monitor flickers and won't turn on", "user_email": TEST_USER,
+                      "category": "hardware", "resolved": False, "escalation_reason": "Not in the KB."})
+    out = turn("No, never mind")
+    assert not out.get("escalated") and "won't open a ticket" in out["answer"]
+    assert not [t for t in MockTicketSystem().all() if t["status"] != "resolved"]
+
+
+def test_exactly_one_ticket_and_thanks_after():
+    escalation_agent({"user_message": "Monitor flickers and won't turn on", "user_email": TEST_USER,
+                      "category": "hardware", "resolved": False, "escalation_reason": "Not in the KB."})
+    first = turn(YES)
+    again = turn("Thanks!")
+    assert again["ticket_id"] == first["ticket_id"] and "all set" in again["answer"]
+    assert len([t for t in MockTicketSystem().all() if t["status"] != "resolved"]) == 1

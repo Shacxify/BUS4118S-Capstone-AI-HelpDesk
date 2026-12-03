@@ -12,6 +12,10 @@ one-line plain-English recap on top.
 Outage reports that reach escalation without a status check get one here, so
 the result is always attached (UC3 step 3). Non-IT questions get a redirect and
 no ticket.
+
+Two-step hand-off (wireframe screen 8): escalate(..., create=False) returns a
+preview the employee confirms; escalate(..., create=True) creates the ticket.
+Extra details the employee adds in between are passed in state["details"].
 """
 
 from __future__ import annotations
@@ -57,6 +61,8 @@ class Handoff:
     ticket: dict | None = None
     github_issue: dict | None = None
     status_check: str = ""
+    preview: bool = False
+    context: dict = field(default_factory=dict)  # the state used, for the confirm step
     duration_s: float = 0.0
 
     def to_dict(self) -> dict:
@@ -74,7 +80,9 @@ def _category(state: dict, decision: Decision) -> str:
             return cat
     if any(r.code == "R1" for r in decision.rules):
         return "account"
-    return "other"
+    from app.workflow.automations import guess_category
+
+    return guess_category(" ".join([_request(state), *_details(state)]))
 
 
 def _kb_sections(state: dict) -> list[str]:
@@ -113,9 +121,14 @@ def _request(state: dict) -> str:
     return original or user_message(state) or ""
 
 
+def _details(state: dict) -> list[str]:
+    return [d for d in (state.get("details") or []) if d and d.strip()]
+
+
 def _summary(state: dict, decision: Decision, ticket: dict, cat: str, status_check: str) -> str:
     email = requester(state)
     request = _request(state) or "(no message)"
+    details = _details(state)
     next_steps = [SUGGESTED_NEXT_STEP[r.code] for r in decision.rules if r.code in SUGGESTED_NEXT_STEP]
     kb = _kb_sections(state)
     lines = [
@@ -127,6 +140,7 @@ def _summary(state: dict, decision: Decision, ticket: dict, cat: str, status_che
         "",
         "**Issue (what they asked)**",
         f"> {request}",
+        *([""] + ["**Details they added**"] + [f"- {d}" for d in details] if details else []),
         "",
         "**Reason for escalation**",
         *[f"- {r}" for r in decision.reasons],
@@ -149,7 +163,9 @@ def _summary(state: dict, decision: Decision, ticket: dict, cat: str, status_che
 def _employee_message(decision: Decision, ticket: dict, state: dict, when: datetime) -> str:
     lead = ""
     wf = state.get("workflow_result") or {}
-    if wf.get("message") and wf.get("needs_human"):
+    if state.get("confirmed"):
+        lead = "Thanks for confirming. "
+    elif wf.get("message") and wf.get("needs_human"):
         lead = wf["message"] + "\n\n"
     elif state.get("knowledge_answer") and (state.get("escalation_required") or state.get("resolved") is False):
         lead = "I couldn't find this in the IT knowledge base, so I'm passing it to the IT team. "
@@ -170,6 +186,32 @@ def _employee_message(decision: Decision, ticket: dict, state: dict, when: datet
     )
 
 
+def _preview_message(state: dict, decision: Decision, cat: str, status_check: str) -> str:
+    """The summary card the employee confirms before the ticket is created (screen 8)."""
+    lead = ""
+    wf = state.get("workflow_result") or {}
+    if state.get("details"):
+        lead = "Got it, I added that.\n\n"
+    elif wf.get("message") and wf.get("needs_human"):
+        lead = wf["message"] + "\n\n"
+    elif state.get("knowledge_answer") and (state.get("escalation_required") or state.get("resolved") is False):
+        lead = "I couldn't find this in the IT knowledge base, so I'll pass it to the IT team.\n\n"
+    tried = [s["name"] for s in wf.get("steps", []) if s.get("status") in ("ok", "failed") and s["name"] != "Assess"]
+    if state.get("knowledge_answer") is not None or state.get("retrieved_docs") is not None:
+        tried.insert(0, "Searched the IT guides")
+    lines = [f"{lead}Here's what I'll send to the IT team:",
+             f"- Issue: {_request(state) or 'IT request'}"]
+    for d in _details(state):
+        lines.append(f"- Detail: {d}")
+    if tried:
+        lines.append(f"- Already tried: {', '.join(tried)}")
+    if status_check:
+        lines.append(f"- Status check: {status_check}")
+    lines.append(f"- Priority: {decision.priority} · Team: {decision.queue} · Category: {cat}")
+    lines.append("\nIs that right? Reply \"yes\" to create the ticket, or tell me anything to add.")
+    return "\n".join(lines)
+
+
 def _github_issue(state: dict, decision: Decision, ticket: dict, summary: str, cat: str) -> dict:
     """Payload for the MCP GitHub connection: issues act as the real tickets."""
     request = _request(state) or "IT request"
@@ -180,17 +222,20 @@ def _github_issue(state: dict, decision: Decision, ticket: dict, summary: str, c
     return {"title": f"[{ticket['id']}] {short}", "body": summary, "labels": list(dict.fromkeys(labels))}
 
 
-def escalate(state: dict, llm=None, force: bool = False, when: datetime | None = None) -> Handoff:
+def escalate(state: dict, llm=None, force: bool = False, when: datetime | None = None,
+             create: bool = True) -> Handoff:
     started = time.perf_counter()
     when = when or now()
     state = dict(state)
     email = requester(state)
     request = _request(state) or "IT request"
+    everything = " ".join([request, *_details(state)])
 
     # Outage reports get a status check attached, even if they came straight from Intake.
     status_check = ((state.get("workflow_result") or {}).get("data") or {}).get("status_check", "")
-    if not status_check and not state.get("workflow_result") and any(w in f" {request.lower()} " for w in OUTAGE_WORDS):
-        check = system_check(email, request)
+    if not status_check and (not state.get("workflow_result") or (state.get("workflow_result") or {}).get("action") == "system_check") \
+            and any(w in f" {everything.lower()} " for w in OUTAGE_WORDS + (" floor",)):
+        check = system_check(email, everything)
         if check.needs_human or check.data.get("status_check"):
             state["workflow_result"] = check.to_dict()
             status_check = check.data.get("status_check", "")
@@ -209,6 +254,14 @@ def escalate(state: dict, llm=None, force: bool = False, when: datetime | None =
         return Handoff(escalated=False, duration_s=round(time.perf_counter() - started, 3))
 
     cat = _category(state, decision)
+    if not create:
+        return Handoff(
+            escalated=False, preview=True,
+            user_message=_preview_message(state, decision, cat, status_check),
+            priority=decision.priority, queue=decision.queue, category=cat, reasons=decision.reasons,
+            status_check=status_check, context=state,
+            duration_s=round(time.perf_counter() - started, 3),
+        )
     title = request if len(request) <= 60 else request[:57].rsplit(" ", 1)[0] + "..."
     tickets = MockTicketSystem()
     existing = tickets.get(state["ticket_id"]) if state.get("ticket_id") else None

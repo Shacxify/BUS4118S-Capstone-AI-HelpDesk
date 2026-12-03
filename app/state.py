@@ -25,7 +25,7 @@ class HelpDeskState(TypedDict, total=False):
     # Workflow Agent (Role 4)
     workflow_action: Optional[str]          # password_reset | create_ticket | system_check
     workflow_result: Optional[dict]         # every step with status, success, needs_human, reason
-    awaiting: Optional[str]                 # "mfa_code" while a reset waits for the user's code
+    awaiting: Optional[str]                 # what the conversation waits for: work_email, mfa_code, details, confirm_ticket
 
     # Escalation Agent (Role 4)
     escalated: bool
