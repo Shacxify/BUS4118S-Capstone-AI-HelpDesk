@@ -27,8 +27,15 @@ def route_from_intake(state: HelpDeskState) -> str:
         return waiting
     return {
         "wifi": "knowledge",
+        "kb_question": "knowledge",
         "password_reset": "workflow",
+        "account_unlock": "workflow",
+        "system_check": "workflow",
+        "hardware": "workflow",
+        "software": "workflow",
+        "report_issue": "workflow",
         "ticket": "workflow",
+        "non_it": "escalation",
     }.get(state.get("category", "unknown"), "escalation")
 
 

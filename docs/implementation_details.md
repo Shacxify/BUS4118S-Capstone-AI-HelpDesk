@@ -52,6 +52,8 @@ The Intake Agent sends action requests (reset, unlock, ticket, check) to the Wor
 
 Each case uses Musa's turns word for word (request, work email, code; or the confirm-and-"yes" exchange) and ends with exactly one ticket, or none where none is expected. Run with `python scripts/demo_workflow_escalation.py`, and through the full graph with the Intake Agent from PR #5.
 
+The Intake Agent now prioritizes impact signals over device keywords, so an area-wide WiFi outage is classified as `system_check` / P1 and reaches the Workflow and Escalation path. How-to WiFi questions remain on the Knowledge path; security and non-IT phrases follow their direct escalation or redirect rules.
+
 ## Screenshots of successful runs
 
 Screenshots of real runs in Google Colab (Dec 2), in the repo's `screenshots/` folder. They show the earlier two-message flow, before the work-email and confirm steps were added on Dec 3:
