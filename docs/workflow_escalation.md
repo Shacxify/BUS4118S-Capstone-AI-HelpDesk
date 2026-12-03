@@ -32,11 +32,12 @@ Seed data: `app/workflow/mock_data/`. Runs write to `.runtime/` (git-ignored).
 
 ## The automations
 
-**Password reset / account unlock (UC2), two messages:**
-1. Find the account (work email) → check it's active → send a 6-digit MFA code by text or authenticator. The turn ends here (`awaiting="mfa_code"`).
-2. The user types the code. `app/graph.py` sends a 6-digit message straight to Workflow when a code is pending. Wrong code → 1 try left; wrong twice → escalate P2.
-3. Unlock if locked. For a password reset, issue a one-time link (15 minutes) where the user sets the new password. **The password is never typed in chat.** Unlock-only requests just unlock.
-4. Write an audit line (user, action, time, result) and a resolved ticket, then list the after-reset steps (WiFi, phone email, VPN).
+**Password reset / account unlock (UC2), three messages** (as in the test sheet):
+1. The request. The agent asks for the work email (`awaiting="work_email"`). If the first message already has the email, this step is skipped.
+2. The work email. Find the account → check it's active → send a 6-digit MFA code by text or authenticator (`awaiting="mfa_code"`).
+3. The user types the code. Wrong code → 1 try left; wrong twice → escalate P2.
+4. Unlock if locked. For a password reset, issue a one-time link (15 minutes) where the user sets the new password. **The password is never typed in chat.** Unlock-only requests just unlock.
+5. Write an audit line (user, action, time, result) and a resolved ticket, then list the after-reset steps (WiFi, phone email, VPN).
 
 Stops and escalates (P2, Identity & Access) on: account not found, disabled, no MFA method or backup, MFA failed twice.
 
@@ -58,6 +59,10 @@ Stops and escalates (P2, Identity & Access) on: account not found, disabled, no 
 
 Highest priority wins. Team: Security if R1 fired, else the automation's team (R3), else the first rule's.
 
+**Confirm before creating the ticket** (wireframe screen 8): Escalation first shows the employee what it will send (issue, details they added, what was already tried, status check, priority, team) and asks "Is that right?". Anything they type is added as a detail and the summary is shown again; "yes" creates the ticket; "no" cancels. Exceptions: security incidents (R1) create the ticket right away (screen 11), and a bare "can I talk to a person?" first asks what's going on. After the ticket, "thanks" gets a short "you're all set" with the ticket number, never a second ticket.
+
+**How replies find their way back:** `app/workflow/conversation.py` remembers what each person's conversation is waiting for (`work_email`, `mfa_code`, `details`, `confirm_ticket`, `ticket_open`) in `.runtime/conversations.json`. `route_from_intake` in `app/graph.py` checks it first, so "test.user@company.com", "482913", "I'm on floor 3" or "yes" goes to the agent that asked, whatever Intake labels it.
+
 **Hand-off summary** (also the GitHub issue body): employee, category, priority, team, respond-by time, the issue, reason, every step already tried, KB sections checked, status check result, suggested next step.
 **Labels:** `escalation`, `priority:P1`, `category:network`, `team:network-operations`, plus a rule label (`security`, `automation-stopped`, `kb-gap`, ...).
 **User message:** ticket ID, team, and timing. Outside Mon to Fri, 8am to 6pm (Pacific): "next business day"; P1 says the on-call technician was alerted.
@@ -66,21 +71,23 @@ Outage reports that reach Escalation without a status check get one there, so th
 
 ## Test set results (Role 4 cases)
 
-| Test | Input | Expected | Result |
+Turns are Musa's, word for word (`test_set_20_tickets`). YES = "Yes, that's right. Please create the ticket."
+
+| Test | Turns | Expected | Result |
 |---|---|---|---|
-| T10 | Forgot my password, reset it | Link issued, reset confirmed | Pass |
-| T11 | Locked out after too many tries | Unlock confirmed | Pass |
-| T12 | Password expired, can't log in | Link issued, reset confirmed | Pass |
-| T13 | Reset, invalid code twice | Ticket P2 | Pass |
-| T14 | Lost phone, no MFA backup | Ticket P2 | Pass |
-| T15 | Account disabled | Directory shows disabled; ticket P2 | Pass |
-| T16 | WiFi down for the whole 3rd floor | Status attached; ticket P1 | Pass |
-| T17 | Someone signed in as me | Ticket P1; told to reset password | Pass |
-| T18 | Monitor flickers (Knowledge declines) | Ticket P3 | Pass |
-| T19 | Can I talk to a person? | Ticket P3 | Pass |
+| T10 | Forgot my password, reset it → email → 482913 | Link issued, reset confirmed | Pass |
+| T11 | Locked out after too many tries → email → 482913 | Unlock confirmed | Pass |
+| T12 | Password expired, can't log in → email → 482913 | Link issued, reset confirmed | Pass |
+| T13 | Reset my password → email → 000000 → 000000 → YES | Ticket P2 | Pass |
+| T14 | Lost my phone… → email → I don't have a backup code either. → YES | Ticket P2 | Pass |
+| T15 | My screen says my account is disabled → email → YES | Directory shows disabled; ticket P2 | Pass |
+| T16 | WiFi is down for the whole 3rd floor → I'm on floor 3. → YES | Status attached; ticket P1 | Pass |
+| T17 | Someone signed in as me → YES | Ticket P1 (created at once); told to reset password | Pass |
+| T18 | Monitor flickers and won't turn on (Knowledge declines) → YES | Ticket P3 | Pass |
+| T19 | Can I talk to a person? → My laptop keeps freezing… → YES | Ticket P3 | Pass |
 | T20 | Who approves my PTO? | Redirect to HR, no ticket | Pass |
 
-Run with the agents directly (intent and priority given, as Intake would set them). Every case finishes in under 5 ms of agent time; M3 and M4 timing on the full graph depends on Intake and the demo model.
+Each case ends with exactly one ticket (or none for T10-T12 and T20). Checked two ways: the demo script (agents called directly), and the full `app/graph.py` with Samera's PR #5 Intake. On `main`'s older keyword Intake, T11, T14 and T15 are misrouted on the first message; PR #5 fixes that. Every case finishes in under 5 ms of agent time; M3 and M4 timing on the full graph depends on Intake and the demo model.
 
 ## State keys (in `HelpDeskState`)
 
@@ -90,7 +97,7 @@ The agents read `user_message`, `user_email` (falls back to `test.user@company.c
 |---|---|---|
 | `answer`, `resolved`, `ticket_id` | both | Same meaning as the rest of the graph |
 | `workflow_action`, `workflow_result` | Workflow | Automation name; every step with status, `needs_human`, `reason`, `duration_s` |
-| `awaiting` | Workflow | `"mfa_code"` while a reset waits for the code |
+| `awaiting` | Workflow, Escalation | What the conversation waits for: `work_email`, `mfa_code`, `details`, `confirm_ticket` |
 | `escalated`, `escalation_priority`, `escalation_queue`, `escalation_reasons` | Escalation | Outcome of the rules |
 | `escalation_summary`, `github_issue` | Escalation | Hand-off text; `{title, body, labels}` for MCP |
 | `status_check` | Escalation | Network/service status attached to outage tickets |
@@ -98,13 +105,13 @@ The agents read `user_message`, `user_email` (falls back to `test.user@company.c
 
 ## For teammates
 
-**Samera (Intake):** the agents accept the test-set intents (`password_reset`, `account_unlock`, `report_issue`, `kb_question`, `non_it`) and P1-P3 (low/medium/high also work). With the current keyword Intake, "WiFi is down for the whole 3rd floor" goes to Knowledge because of "wifi". Per the path rule, outages should go to Escalation (or Workflow); Escalation runs the status check itself if Workflow didn't. A 6-digit code while a reset is pending already routes to Workflow (`route_from_intake`).
+**Samera (Intake):** the agents accept the test-set intents (`password_reset`, `account_unlock`, `report_issue`, `kb_question`, `non_it`) and P1-P3 (low/medium/high also work). With the current keyword Intake, "WiFi is down for the whole 3rd floor" goes to Knowledge because of "wifi". Per the path rule, outages should go to Escalation (or Workflow); Escalation runs the status check itself if Workflow didn't. Replies to a question an agent asked (email, code, "yes", details) are routed by `route_from_intake` before your labels are used, so Intake doesn't need to classify them.
 
 **Ebaad (MCP):** ticket ownership per the Plan sheet: Escalation builds the summary and `state["github_issue"]`; the Workflow step that posts it is your MCP call: `create_issue(owner, repo, title=issue["title"], body=issue["body"], labels=issue["labels"])`. Screen 14 can read `priority:` and `category:` labels for status.
 
 **Johann (Knowledge):** set `resolved=False` (and `escalation_reason`) on a decline. Non-IT topics get the HR/Facilities redirect from Escalation, so Knowledge can decline them the normal way.
 
-**Musa (QA):** set the test user's state before each case with `scripts/set_test_user.py`. For T10-T13, send the code as a second message.
+**Musa (QA):** set the test user's state before each case with `scripts/set_test_user.py`. Send the turns exactly as in your sheet; `python scripts/demo_workflow_escalation.py` runs all of them.
 
 ## Limits
 
