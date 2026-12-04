@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import sys
+from datetime import datetime
 
 from dotenv import load_dotenv
 
@@ -53,8 +54,19 @@ def _token() -> str:
     raise RuntimeError("No GitHub token. Set GITHUB_TOKEN in .env or run `gh auth login`.")
 
 
-async def _call(tool: str, args: dict) -> str:
-    """Open an MCP session with the GitHub server, call one tool, return its text."""
+async def _call_in(session, names: set, tool: str, args: dict) -> str:
+    if tool not in names:
+        raise RuntimeError(f"GitHub MCP server has no `{tool}` tool (has: {', '.join(sorted(names))[:200]})")
+    result = await session.call_tool(tool, args)
+    text = "\n".join(getattr(c, "text", "") for c in result.content)
+    if result.is_error:
+        raise RuntimeError(f"{tool} failed: {text[:300]}")
+    return text
+
+
+async def _session_calls(calls) -> list[str]:
+    """Open one MCP session with the GitHub server and run `calls(call)`, an async function
+    that calls tools through `call(tool, args)`. Returns whatever it returns."""
     from mcp import ClientSession
     from mcp.client.streamable_http import streamable_http_client
     from mcp.shared._httpx_utils import create_mcp_http_client
@@ -64,13 +76,31 @@ async def _call(tool: str, args: dict) -> str:
         async with ClientSession(read, write) as session:
             await session.initialize()
             names = {t.name for t in (await session.list_tools()).tools}
-            if tool not in names:
-                raise RuntimeError(f"GitHub MCP server has no `{tool}` tool (has: {', '.join(sorted(names))[:200]})")
-            result = await session.call_tool(tool, args)
-            text = "\n".join(getattr(c, "text", "") for c in result.content)
-            if result.is_error:
-                raise RuntimeError(f"{tool} failed: {text[:300]}")
-            return text
+            return await calls(lambda tool, args: _call_in(session, names, tool, args))
+
+
+async def _call(tool: str, args: dict) -> str:
+    """Open an MCP session with the GitHub server, call one tool, return its text."""
+    async def one(call):
+        return await call(tool, args)
+    return await _session_calls(one)
+
+
+async def _ticket_id_taken(call, owner: str, name: str, ticket_id: str) -> bool:
+    """True if an issue titled "[HD-1001] ..." already exists. The mock ticket system
+    restarts at HD-1001 whenever it's reset, so the same ID can come back in a new demo."""
+    # list_issues, not search_issues: search lags a few minutes behind new issues.
+    text = await call("list_issues", {"owner": owner, "repo": name, "perPage": 100})
+    try:
+        items = json.loads(text).get("issues", [])
+    except (json.JSONDecodeError, AttributeError):
+        return f'"[{ticket_id}]' in text
+    return any(i.get("title", "").startswith(f"[{ticket_id}]") for i in items)
+
+
+def _unique_title(title: str, stamp: str) -> str:
+    """"[HD-1001] WiFi down" -> "[HD-1001 · Dec 03 18:40] WiFi down"."""
+    return re.sub(r"^\[([^\]]+)\]", lambda m: f"[{m.group(1)} · {stamp}]", title, count=1)
 
 
 def _parse_issue(text: str) -> dict:
@@ -91,15 +121,23 @@ def _parse_issue(text: str) -> dict:
 async def acreate_issue(payload: dict) -> dict:
     """Create a GitHub Issue from the Escalation Agent's payload. Returns {number, url}."""
     owner, name = repo()
-    text = await _call("issue_write", {
-        "method": "create",
-        "owner": owner,
-        "repo": name,
-        "title": payload["title"],
-        "body": payload.get("body", "") + "\n\n---\n_Created by the AI Help Desk Escalation Agent through the GitHub MCP server._",
-        "labels": payload.get("labels", []),
-    })
-    return _parse_issue(text)
+    title = payload["title"]
+    found = re.match(r"^\[([A-Z]+-\d+)\]", title)
+
+    async def create(call):
+        nonlocal title
+        if found and await _ticket_id_taken(call, owner, name, found.group(1)):
+            title = _unique_title(title, datetime.now().strftime("%b %d %H:%M"))
+        return await call("issue_write", {
+            "method": "create",
+            "owner": owner,
+            "repo": name,
+            "title": title,
+            "body": payload.get("body", "") + "\n\n---\n_Created by the AI Help Desk through the GitHub MCP server._",
+            "labels": payload.get("labels", []),
+        })
+
+    return _parse_issue(await _session_calls(create))
 
 
 def create_issue(payload: dict) -> dict:

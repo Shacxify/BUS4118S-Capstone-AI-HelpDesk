@@ -100,3 +100,7 @@ def test_issue_failure_does_not_break_chat(client, monkeypatch):
     out = chat(client, "My laptop screen is cracked")
     assert out["ticket"]["id"].startswith("HD-")
     assert "token expired" in out["github_issue"]["error"]
+
+
+def test_unique_title_when_ticket_id_repeats():
+    assert github_mcp._unique_title("[HD-1001] WiFi is down", "Dec 03 18:40") == "[HD-1001 · Dec 03 18:40] WiFi is down"

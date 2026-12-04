@@ -44,7 +44,7 @@ Needs VS Code 1.101+ with GitHub Copilot (free with the GitHub Student Developer
    > Create an issue in Shacxify/BUS4118S-Capstone-AI-HelpDesk titled "[HD-TEST] VS Code MCP check" with label "mcp-test" and body "Created from VS Code through the GitHub MCP server."
 5. Copilot shows the `issue_write` call. Click **Continue**. The issue appears in the repo.
 
-Screenshot the tool call and the new issue for `screenshots/`.
+Screenshot the tool call and the new issue as `screenshots/mcp_04_vscode_agent_issue.png`.
 
 ## 2. Help desk app → GitHub
 
@@ -81,6 +81,8 @@ Screenshot the tool call and the new issue for `screenshots/`.
 
 If the MCP call fails (bad token, no network), the ticket still exists in the mock system and the chat shows why the issue wasn't created. The conversation never breaks.
 
+The mock ticket system restarts at HD-1001 whenever it's reset, so before creating an issue the client calls `list_issues` over MCP. If that ticket ID is already on GitHub, the new title gets a timestamp: `[HD-1001 · Dec 03 18:40] ...` (see #11).
+
 `GITHUB_MCP_ENABLED` is off by default so tests and practice runs don't fill the repo with issues. The tests in `tests/test_mcp_and_chat.py` mock the MCP call.
 
 ## Checklist
@@ -90,4 +92,4 @@ If the MCP call fails (bad token, no network), the ticket still exists in the mo
 - [x] Chat screen connected to the agents (`app/web/`)
 - [x] Write-up: MCP vs. a direct API call (above)
 - [ ] Screenshot: VS Code agent mode creating an issue
-- [ ] Screenshot: chat screen ticket with the GitHub Issue link, and the issue on GitHub
+- [x] Screenshots: chat ticket with the GitHub Issue link and the issue on GitHub (`screenshots/mcp_01` to `mcp_03`)
