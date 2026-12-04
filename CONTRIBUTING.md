@@ -17,7 +17,7 @@
 | `app/agents/workflow.py` + `app/workflow/` | Jacob Laplante |
 | `app/agents/escalation.py` + `app/escalation/` | Jacob Laplante |
 | `app/graph.py` | TBD |
-| `mcp/` | TBD |
+| `mcp/` + `app/integrations/` + `app/web/` | Ebaad Usmani |
 | `tests/` | TBD |
 | `docs/` | TBD |
 

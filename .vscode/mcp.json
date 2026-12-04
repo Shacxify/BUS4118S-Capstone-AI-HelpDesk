@@ -1,0 +1,10 @@
+{
+  // VS Code MCP client config: connects Copilot agent mode to GitHub's MCP server.
+  // VS Code signs you in to GitHub with OAuth the first time. Setup: mcp/README.md
+  "servers": {
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/"
+    }
+  }
+}

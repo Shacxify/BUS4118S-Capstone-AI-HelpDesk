@@ -8,3 +8,8 @@ chromadb
 pypdf
 pinecone>=10.1.0
 python-dotenv
+mcp>=2.3,<3
+fastapi
+uvicorn
+httpx
+pytest
