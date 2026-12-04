@@ -17,7 +17,7 @@ A LangGraph multi-agent system that handles three IT support use cases:
 | Musa Rana | TBD |
 | Johann De Boda | TBD |
 | Jacob Laplante | Workflow and Escalation Engineer |
-| Ebaad Usmani | TBD |
+| Ebaad Usmani | MCP Integration and Chat UI |
 
 Roles match the project plan in the shared Drive folder.
 
@@ -51,6 +51,9 @@ app/            LangGraph app and the four agents
 kb/             Knowledge base docs the Knowledge Agent retrieves from
 tests/          Test scenarios and validation results (accuracy, speed, satisfaction)
 mcp/            MCP setup: VS Code client connected to GitHub
+app/web/        Chat screen (FastAPI + one HTML page) connected to the agents
+app/integrations/  MCP client that posts tickets as GitHub Issues
+.vscode/mcp.json   VS Code MCP config for the GitHub MCP server
 docs/           Design diagram, implementation, testing, and scaling doc
 screenshots/    Screenshots of successful runs (required for submission)
 ```
@@ -82,6 +85,22 @@ Set `LLM_PROVIDER=ollama` in `.env`. Switch to `LLM_PROVIDER=openai` for final t
 
 ```bash
 python -m app.graph "I can't connect to Company-Secure WiFi"
+```
+
+### Chat screen
+
+```bash
+uvicorn app.web.server:app --reload      # open http://127.0.0.1:8000
+```
+
+One chat connected to all four agents. Each reply shows the category, priority, which agents ran, KB sources, and any ticket. The demo user's MFA codes show in the chat (a stand-in for their phone).
+
+### Tickets as GitHub Issues (MCP)
+
+Set `GITHUB_MCP_ENABLED=true` in `.env` and every ticket the agents open also becomes a real GitHub Issue, created through GitHub's MCP server. VS Code connects to the same server through `.vscode/mcp.json`. Setup and the MCP write-up: [`mcp/README.md`](mcp/README.md).
+
+```bash
+python -m app.integrations.github_mcp --check     # read-only connection check
 ```
 
 ### Workflow and Escalation demo (no install, no API key)
