@@ -107,7 +107,7 @@ The agents read `user_message`, `user_email` (falls back to `test.user@company.c
 
 **Samera (Intake):** the agents accept the test-set intents (`password_reset`, `account_unlock`, `report_issue`, `kb_question`, `non_it`) and P1-P3 (low/medium/high also work). With the current keyword Intake, "WiFi is down for the whole 3rd floor" goes to Knowledge because of "wifi". Per the path rule, outages should go to Escalation (or Workflow); Escalation runs the status check itself if Workflow didn't. Replies to a question an agent asked (email, code, "yes", details) are routed by `route_from_intake` before your labels are used, so Intake doesn't need to classify them.
 
-**Ebaad (MCP):** ticket ownership per the Plan sheet: Escalation builds the summary and `state["github_issue"]`; the Workflow step that posts it is your MCP call: `create_issue(owner, repo, title=issue["title"], body=issue["body"], labels=issue["labels"])`. Screen 14 can read `priority:` and `category:` labels for status.
+**Ebaad (MCP):** Escalation builds the summary and `state["github_issue"]`; `app/integrations/github_mcp.py` posts it as a GitHub Issue through GitHub's MCP server (PR #10). `github_issue` is set only on the turn the ticket is created (the employee's "yes", or at once for security), so the summary preview and the "thanks" reply afterward never post a second issue. Screen 14 can read `priority:` and `category:` labels for status.
 
 **Johann (Knowledge):** set `resolved=False` (and `escalation_reason`) on a decline. Non-IT topics get the HR/Facilities redirect from Escalation, so Knowledge can decline them the normal way.
 

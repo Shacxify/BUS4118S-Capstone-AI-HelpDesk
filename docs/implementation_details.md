@@ -2,7 +2,7 @@
 
 Owner: Jacob Laplante (Role 4). Rubric row 5, Workflow Automation.
 
-The Workflow and Escalation Agents are Python modules that plug into the LangGraph flow as two nodes. In 11 test cases from the team's test set (T10 to T20), all 11 give the expected outcome: 3 resets or unlocks resolved with no person involved, 7 escalated with the right priority, and 1 non-IT question redirected with no ticket. 46 automated tests pass. The agents' own work takes under 5 ms per case, well inside the 5-minute reset target (M4); full timing depends on Intake and the demo model.
+The Workflow and Escalation Agents are Python modules that plug into the LangGraph flow as two nodes. In 11 test cases from the team's test set (T10 to T20), all 11 give the expected outcome: 3 resets or unlocks resolved with no person involved, 7 escalated with the right priority, and 1 non-IT question redirected with no ticket. 46 automated tests pass (55 with the Intake tests). The agents' own work takes under 5 ms per case, well inside the 5-minute reset target (M4); full timing depends on Intake and the demo model.
 
 ## How it fits the graph
 
@@ -32,7 +32,7 @@ The Intake Agent sends action requests (reset, unlock, ticket, check) to the Wor
 - **The employee confirms before a ticket is created.** They see what will be sent and can add details, so the technician gets the full picture and no ticket is created by mistake. Security incidents skip this and are created at once.
 - **Hand-offs are built from facts.** The summary is assembled from what the agents actually recorded, so it can't describe a step that didn't happen. The technician sees who asked, why it escalated, what was tried, the KB sections checked, the status check result and what to do next, so the employee doesn't have to repeat themselves.
 - **Mock systems with real behavior.** The mock directory locks, unlocks and issues reset links; the ticket system assigns IDs, teams and due times; the monitor reports outages by floor. Swapping a mock for a real API (Microsoft Graph, ServiceNow) changes one class, not the agents.
-- **One ticket trail.** Every outcome is logged as a ticket and an audit line. Escalations also produce a GitHub issue payload (title, Markdown body, labels such as `priority:P1`, `category:network` and `team:security`) that the MCP connection posts as the real ticket.
+- **One ticket trail.** Every outcome is logged as a ticket and an audit line. Escalations also produce a GitHub issue payload (title, Markdown body, labels such as `priority:P1`, `category:network` and `team:security`) that the MCP connection (`app/integrations/github_mcp.py`, Ebaad) posts as a real GitHub Issue once the ticket is created, so a summary the employee hasn't confirmed never becomes an issue.
 
 ## Results
 
