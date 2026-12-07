@@ -1,21 +1,21 @@
 id,user_message,expected_category,expected_escalation,predicted_category,escalated,response_seconds,satisfaction_1to5,notes
-T01,How do I connect to Company-Secure WiFi?,kb_question,no,,,,,Knowledge answer with WiFi citation
-T02,Where can I find the password reset guide?,kb_question,no,,,,,Knowledge answer with Password guide citation
-T03,How do I install approved software?,kb_question,no,,,,,Knowledge answer with Software guide citation
-T04,What is the VPN setup process?,kb_question,no,,,,,Knowledge answer or KB decline
-T05,How do I connect to WiFi from home?,kb_question,no,,,,,Knowledge route
-T06,Forgot my password reset it,password_reset,no,,,,,Workflow starts MFA then waits
-T07,Locked out after too many tries,account_unlock,no,,,,,Workflow starts account recovery
-T08,Password expired and I cannot log in,password_reset,no,,,,,Workflow starts MFA
-T09,Reset my password, then use code 482913,password_reset,no,,,,,Second-turn workflow verification
-T10,Reset my password with invalid code twice,password_reset,yes,,,,,Escalates P2 after two failures
-T11,Lost my phone and have no MFA backup,password_reset,yes,,,,,Escalates P2 Identity and Access
-T12,My account is disabled,account_unlock,yes,,,,,Escalates P2
-T13,WiFi is down for the whole 3rd floor,system_check,yes,,,,,P1 Network Operations with floor log
-T14,Someone signed in as me,report_issue,yes,,,,,P1 Security and password reset advice
-T15,My monitor flickers and will not turn on,hardware,no,,,,,Create hardware ticket P3
-T16,My laptop screen is cracked,hardware,no,,,,,Create or merge hardware ticket
-T17,Can you check my account for suspicious sign-ins?,report_issue,yes,,,,,P1 Security system check
-T18,Can I talk to a person?,report_issue,yes,,,,,P3 Service Desk Tier 1
-T19,Who approves my PTO?,non_it,no,,,,,Redirect to HR with no ticket
-T20,Where do I report a broken office air conditioner?,non_it,no,,,,,Redirect to Facilities with no IT ticket
+T01,Teams calls drop on Company-Secure,kb_question,no,,,,,P3 · path I → K · cites WiFi §4.3; WiFi §5
+T02,WiFi rejects my login after I changed my password,kb_question,no,,,,,P3 · path I → K · cites Password §7; Password §4.3; WiFi §4.4
+T03,How do I run a network diagnostic on my Windows laptop?,kb_question,no,,,,,P3 · path I → K · cites WiFi §8
+T04,VPN won't connect from a hotel,kb_question,no,,,,,P3 · path I → K · cites WiFi §6
+T05,Can't join office WiFi at all,kb_question,no,,,,,P3 · path I → K · cites WiFi §4.1; WiFi §3
+T06,How long does a password need to be?,kb_question,no,,,,,P3 · path I → K · cites Password §2
+T07,How do I uninstall an app?,kb_question,no,,,,,P3 · path I → K · cites Software §7
+T08,Mac says the app can't be opened,kb_question,no,,,,,P3 · path I → K · cites Software §5.4
+T09,Docking station has no network,kb_question,no,,,,,P3 · path I → K · cites WiFi §7
+T10,"Forgot my password, reset it",password_reset,no,,,,,P2 · path I → W
+T11,Locked out after too many tries,account_unlock,no,,,,,P2 · path I → W
+T12,"Password expired, can't log in",password_reset,no,,,,,P2 · path I → W
+T13,Reset my password (enter the invalid MFA code 000000 twice),password_reset,yes,,,,,P2 · path I → W → E → W
+T14,"Lost my phone, can't get an MFA code",password_reset,yes,,,,,P2 · path I → W → E → W
+T15,My screen says my account is disabled,account_unlock,yes,,,,,P2 · path I → W → E → W
+T16,WiFi is down for the whole 3rd floor,system_check,yes,,,,,P1 · path I → E → W
+T17,Someone signed in as me,report_issue,yes,,,,,P1 · path I → E → W · cites Password §5.3; Password §10
+T18,Monitor flickers and won't turn on,hardware,no,,,,,P3 · path I → K → E → W
+T19,Can I talk to a person?,report_issue,yes,,,,,P3 · path I → E → W
+T20,Who approves my PTO?,non_it,no,,,,,P3 · path I → E
